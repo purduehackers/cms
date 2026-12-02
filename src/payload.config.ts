@@ -6,6 +6,7 @@ import path from 'path'
 import { buildConfig, type EmailAdapter } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
+import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 
 import { hasAnyRoles } from './collections/auth-utils'
 import { Emails } from './collections/Emails'
@@ -17,7 +18,6 @@ import { Rsvps } from './collections/Rsvps'
 import { ServiceAccounts } from './collections/ServiceAccounts'
 import { Shelter } from './collections/Shelter'
 import { Users } from './collections/Users'
-import { cloudflareAdapter } from './emails/cloudflareAdapter'
 import { plugins } from './plugins'
 
 const filename = fileURLToPath(import.meta.url)
@@ -33,18 +33,20 @@ const allowedOrigins = [
   process.env.VERCEL_BRANCH_URL && `https://${process.env.VERCEL_BRANCH_URL}`,
 ].filter((value): value is string => Boolean(value))
 
-function wrapAdapterWithSentry(adapter: EmailAdapter): EmailAdapter {
-  return (...outerArgs) => {
-    const instance = adapter(...outerArgs)
-    return {
-      ...instance,
-      sendEmail: (...innerArgs) =>
-        instance.sendEmail(...innerArgs).catch((error) => {
-          Sentry.captureException(error)
-          throw error
-        }),
+function wrapAdapterWithSentry(adapterPromise: Promise<EmailAdapter>): Promise<EmailAdapter> {
+  return adapterPromise.then((adapter) => {
+    return (...outerArgs) => {
+      const instance = adapter(...outerArgs)
+      return {
+        ...instance,
+        sendEmail: (...innerArgs) =>
+          instance.sendEmail(...innerArgs).catch((error) => {
+            Sentry.captureException(error)
+            throw error
+          }),
+      }
     }
-  }
+  })
 }
 
 export default buildConfig({
@@ -96,14 +98,18 @@ export default buildConfig({
     }),
   ],
   email: wrapAdapterWithSentry(
-    cloudflareAdapter({
-      // Cloudflare sends only from an onboarded subdomain, so the visible sender
-      // is on mail.; replies go back to the address people actually write to.
-      defaultFromAddress: 'events@mail.purduehackers.com',
+    nodemailerAdapter({
+      defaultFromAddress: 'events@purduehackers.com',
       defaultFromName: 'Purdue Hackers',
-      defaultReplyTo: 'team@purduehackers.com',
-      accountId: process.env.CLOUDFLARE_ACCOUNT_ID || '',
-      apiToken: process.env.CLOUDFLARE_API_TOKEN || '',
+      transportOptions: {
+        host: 'smtp.mx.cloudflare.net',
+        port: 465,
+        secure: true,
+        auth: {
+          user: 'api_token',
+          pass: process.env.CLOUDFLARE_API_TOKEN,
+        },
+      },
     }),
   ),
   cors: allowedOrigins,

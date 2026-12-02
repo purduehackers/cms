@@ -226,6 +226,7 @@ export const Rsvps: CollectionConfig = {
 
             await payload.sendEmail({
               to: doc.email,
+              replyTo: 'team@purduehackers.com',
               subject: emailInfo.subject,
               text: emailInfo.text,
               html: emailInfo.html,

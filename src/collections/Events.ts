@@ -147,6 +147,7 @@ async function sendEventBlast(req: PayloadRequest, doc: Event): Promise<number> 
       // Real recipients are bcc'd, so the To is only the copy we keep. It has to
       // be an address Email Routing delivers, or that copy goes nowhere.
       to: 'team@purduehackers.com',
+      replyTo: 'team@purduehackers.com',
       bcc: recipients,
       subject: emailInfo.subject,
       text: emailInfo.text,

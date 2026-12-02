@@ -121,6 +121,7 @@ export const Emails: CollectionConfig = {
             // has to be an address Email Routing delivers, or that copy goes
             // nowhere.
             to: 'team@purduehackers.com',
+            replyTo: "team@purduehackers.com",
             bcc: recipients,
             subject,
             text,
