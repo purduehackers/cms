@@ -8,6 +8,7 @@ import type {
 import { hasAnyRoles, isEditor } from './auth-utils'
 import { renderEmailTemplate } from '@/emails/EmailTemplate'
 import { formatEventStart } from '@/emails/format'
+import { sendSeriesReminders } from './seriesReminders'
 import { HACK_NIGHT_SERIES } from './EventSeries'
 import { Event } from '@/payload-types'
 
@@ -88,7 +89,7 @@ export function getEventReminderText(
 }
 
 // Returns html for email given event info
-async function getEmailData(eventDoc: Event) {
+async function getEmailData(eventDoc: Event, guest?: { cancelToken: string; seriesToken: string }) {
   if (!eventDoc) {
     return
   }
@@ -100,13 +101,22 @@ async function getEmailData(eventDoc: Event) {
   const startText = formatEventStart(start)
   const subject = `Reminder: ${eventName} is happening ${timeUntilText}!`
   const heading = `${eventName} is happening ${timeUntilText}!`
-  const text = getEventReminderText(eventName, startText, timeUntilText, eventDoc.location_name)
+  const body = getEventReminderText(eventName, startText, timeUntilText, eventDoc.location_name)
+  const cancelUrl = guest
+    ? `${EVENTS_SITE_URL}/rsvp/cancel?token=${encodeURIComponent(guest.cancelToken)}`
+    : null
+  const seriesUrl = guest ? `${EVENTS_SITE_URL}/rsvp/series#${guest.seriesToken}` : null
+  const text = guest
+    ? `${body}\n\nCancel this date: ${cancelUrl}\n\nManage or stop recurring RSVPs: ${seriesUrl}`
+    : body
 
   // Generate html from React Email
   const html = await renderEmailTemplate({
     heading,
-    previewText: text,
-    body: text,
+    previewText: body,
+    body,
+    cancelUrl,
+    seriesUrl,
     locationName: eventDoc.location_name,
     locationUrl: eventDoc.location_url,
     ctaUrl: getEventPageUrl(eventDoc),
@@ -400,24 +410,38 @@ export const Events: CollectionConfig = {
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
+        const seriesOnly = req.query.scope === 'series'
         const now = Date.now()
         const due = await req.payload.find({
           collection: 'events',
           where: {
             and: [
               { published: { equals: true } },
-              { start: { greater_than: new Date(now + 23 * 3600_000).toISOString() } },
-              { start: { less_than: new Date(now + 24 * 3600_000).toISOString() } },
+              ...(seriesOnly ? [{ series: { exists: true } }] : []),
+              // Retry any remaining series deliveries on subsequent hourly ticks.
+              {
+                start: {
+                  greater_than: new Date(now + (seriesOnly ? 20 : 23) * 3600_000).toISOString(),
+                },
+              },
+              { start: { less_than_equal: new Date(now + 24 * 3600_000).toISOString() } },
               { remindersSent: { not_equals: true } },
             ],
           },
           limit: 10,
+          depth: 0,
           overrideAccess: true,
         })
 
         const processed = []
         for (const event of due.docs) {
           try {
+            if (seriesOnly) {
+              if (!event.series || event.luma_url) continue
+              const result = await sendSeriesReminders(req, event, getEmailData)
+              processed.push({ event: event.slug, ...result })
+              continue
+            }
             const recipients = await sendEventBlast(req, event)
             await req.payload.update({
               collection: 'events',
@@ -433,7 +457,13 @@ export const Events: CollectionConfig = {
           }
         }
 
-        return Response.json({ eventsInWindow: due.totalDocs, processed })
+        const failed = processed.some(
+          (result) => result.error || ('complete' in result && !result.complete),
+        )
+        return Response.json(
+          { eventsInWindow: due.totalDocs, processed },
+          { status: failed ? 502 : 200 },
+        )
       },
     },
   ],

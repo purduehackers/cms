@@ -6,6 +6,7 @@ import * as migration_20260915_133217_require_event_end_time from './20260915_13
 import * as migration_20260922_165051 from './20260922_165051';
 import * as migration_20261029_194954_enable_cms_mcp from './20261029_194954_enable_cms_mcp';
 import * as migration_20261214_173127_recurring_rsvps from './20261214_173127_recurring_rsvps';
+import * as migration_20261214_231304_series_reminders from './20261214_231304_series_reminders';
 
 export const migrations = [
   {
@@ -46,6 +47,11 @@ export const migrations = [
   {
     up: migration_20261214_173127_recurring_rsvps.up,
     down: migration_20261214_173127_recurring_rsvps.down,
-    name: '20261214_173127_recurring_rsvps'
+    name: '20261214_173127_recurring_rsvps',
+  },
+  {
+    up: migration_20261214_231304_series_reminders.up,
+    down: migration_20261214_231304_series_reminders.down,
+    name: '20261214_231304_series_reminders'
   },
 ];

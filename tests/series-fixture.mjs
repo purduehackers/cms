@@ -4,6 +4,7 @@ import path from 'node:path'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { buildConfig, getPayload, handleEndpoints } from 'payload'
+import { Emails } from '../src/collections/Emails.ts'
 import { Events } from '../src/collections/Events.ts'
 import { EventSeries, SeriesSubscriptions } from '../src/collections/EventSeries.ts'
 import { Rsvps } from '../src/collections/Rsvps.ts'
@@ -21,6 +22,7 @@ export async function fixture() {
     editor: lexicalEditor(),
     collections: [
       Events,
+      Emails,
       EventSeries,
       SeriesSubscriptions,
       Rsvps,

@@ -372,6 +372,8 @@ export interface Rsvp {
    */
   autoSubscription?: (number | null) | SeriesSubscription;
   seriesRemoved?: boolean | null;
+  reminderClaimedAt?: string | null;
+  reminderSentAt?: string | null;
   /**
    * Designates whether owner of this email has unsubscribed from further notifs.
    */
@@ -1036,6 +1038,8 @@ export interface RsvpsSelect<T extends boolean = true> {
   subscribeTo?: T;
   autoSubscription?: T;
   seriesRemoved?: T;
+  reminderClaimedAt?: T;
+  reminderSentAt?: T;
   unsubscribed?: T;
   cancelToken?: T;
   cancelled?: T;

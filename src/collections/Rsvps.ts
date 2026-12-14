@@ -131,6 +131,12 @@ export const Rsvps: CollectionConfig = {
       access: { create: nobody, update: nobody },
       admin: { hidden: true },
     },
+    ...['reminderClaimedAt', 'reminderSentAt'].map((name) => ({
+      name,
+      type: 'date' as const,
+      access: { create: nobody, update: nobody, read: isEditor },
+      admin: { hidden: true },
+    })),
     {
       name: 'unsubscribed',
       type: 'checkbox',
