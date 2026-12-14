@@ -91,15 +91,17 @@ export const Emails: CollectionConfig = {
             email: true,
           },
           where: {
-            and: [{ event: { equals: doc.event } }, { unsubscribed: { equals: false } }],
+            and: [
+              { event: { equals: eventDoc.id } },
+              { unsubscribed: { equals: false } },
+              { cancelled: { not_equals: true } },
+            ],
           },
         })
-        console.log('rsvp results: ', rsvpResults)
 
         const recipients = rsvpResults.docs
           .map((rsvp) => rsvp.email)
           .filter((email) => typeof email === 'string' && email.trim())
-        console.log('recipients: ', recipients)
 
         const subject = doc.subject
         const body = doc.body
@@ -121,7 +123,7 @@ export const Emails: CollectionConfig = {
             // has to be an address Email Routing delivers, or that copy goes
             // nowhere.
             to: 'team@purduehackers.com',
-            replyTo: "team@purduehackers.com",
+            replyTo: 'team@purduehackers.com',
             bcc: recipients,
             subject,
             text,

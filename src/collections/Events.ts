@@ -8,6 +8,7 @@ import type {
 import { hasAnyRoles, isEditor } from './auth-utils'
 import { renderEmailTemplate } from '@/emails/EmailTemplate'
 import { formatEventStart } from '@/emails/format'
+import { HACK_NIGHT_SERIES } from './EventSeries'
 import { Event } from '@/payload-types'
 
 // Semantic Versioning 2.0.0 with an optional patch number, prerelease, and build identifiers.
@@ -259,6 +260,17 @@ export const Events: CollectionConfig = {
       },
     },
     {
+      name: 'series',
+      type: 'relationship',
+      relationTo: 'event-series',
+      label: 'Recurring RSVP series',
+      admin: {
+        condition: (data) => data.eventType !== 'hack-night',
+        description:
+          'Leave empty for a one-time event. Guests also RSVP to later published dates in this series. Luma events are excluded.',
+      },
+    },
+    {
       name: 'start',
       type: 'date',
       required: true,
@@ -430,6 +442,15 @@ export const Events: CollectionConfig = {
       async ({ originalDoc, data }) => {
         const name = data?.name || originalDoc?.name
         const eventType = data?.eventType || originalDoc?.eventType
+        if (data && eventType === 'hack-night') {
+          data.series = HACK_NIGHT_SERIES
+        } else if (
+          data &&
+          originalDoc?.eventType === 'hack-night' &&
+          (data.series === undefined || data.series === HACK_NIGHT_SERIES)
+        ) {
+          data.series = null
+        }
         if (!name || data?.slug) {
           return data
         }

@@ -5,6 +5,7 @@ import * as migration_20260830_052607_drop_media_sizes from './20260830_052607_d
 import * as migration_20260915_133217_require_event_end_time from './20260915_133217_require_event_end_time';
 import * as migration_20260922_165051 from './20260922_165051';
 import * as migration_20261029_194954_enable_cms_mcp from './20261029_194954_enable_cms_mcp';
+import * as migration_20261214_173127_recurring_rsvps from './20261214_173127_recurring_rsvps';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261029_194954_enable_cms_mcp.up,
     down: migration_20261029_194954_enable_cms_mcp.down,
-    name: '20261029_194954_enable_cms_mcp'
+    name: '20261029_194954_enable_cms_mcp',
+  },
+  {
+    up: migration_20261214_173127_recurring_rsvps.up,
+    down: migration_20261214_173127_recurring_rsvps.down,
+    name: '20261214_173127_recurring_rsvps'
   },
 ];

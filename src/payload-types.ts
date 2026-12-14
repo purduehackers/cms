@@ -73,6 +73,8 @@ export interface Config {
     'service-accounts': ServiceAccount;
     media: Media;
     events: Event;
+    'event-series': EventSeries;
+    'series-subscriptions': SeriesSubscription;
     emails: Email;
     rsvps: Rsvp;
     'hack-night-sessions': HackNightSession;
@@ -92,6 +94,8 @@ export interface Config {
     'service-accounts': ServiceAccountsSelect<false> | ServiceAccountsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
+    'event-series': EventSeriesSelect<false> | EventSeriesSelect<true>;
+    'series-subscriptions': SeriesSubscriptionsSelect<false> | SeriesSubscriptionsSelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
     rsvps: RsvpsSelect<false> | RsvpsSelect<true>;
     'hack-night-sessions': HackNightSessionsSelect<false> | HackNightSessionsSelect<true>;
@@ -259,7 +263,7 @@ export interface Event {
   id: number;
   name: string;
   /**
-   * Unique URL-friendly slug. Hack Night slugs must be a version number (e.g. 1.2.3). Attempts to autogenerate when empty.
+   * Unique URL-friendly slug. Hack Night slugs must be a version number (e.g. 7.10 or 1.2.3). Attempts to autogenerate when empty.
    */
   slug?: string | null;
   /**
@@ -267,6 +271,10 @@ export interface Event {
    */
   published: boolean;
   eventType: string;
+  /**
+   * Leave empty for a one-time event. Guests also RSVP to later published dates in this series. Luma events are excluded.
+   */
+  series?: (number | null) | EventSeries;
   start: string;
   end: string;
   location_name?: string | null;
@@ -319,6 +327,65 @@ export interface Event {
   createdAt: string;
 }
 /**
+ * Choose the same series on each event that shares a recurring RSVP list.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "event-series".
+ */
+export interface EventSeries {
+  id: number;
+  name: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series-subscriptions".
+ */
+export interface SeriesSubscription {
+  id: number;
+  series: number | EventSeries;
+  email: string;
+  name?: string | null;
+  startsAt: string;
+  joinedWith?: (number | null) | Rsvp;
+  stoppedAt?: string | null;
+  token: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "rsvps".
+ */
+export interface Rsvp {
+  id: number;
+  email: string;
+  name?: string | null;
+  event: number | Event;
+  /**
+   * Series selected at signup on the events site.
+   */
+  subscribeTo?: (number | null) | EventSeries;
+  /**
+   * Set only for automatically added dates.
+   */
+  autoSubscription?: (number | null) | SeriesSubscription;
+  seriesRemoved?: boolean | null;
+  /**
+   * Designates whether owner of this email has unsubscribed from further notifs.
+   */
+  unsubscribed?: boolean | null;
+  cancelToken?: string | null;
+  /**
+   * Guest cancelled via their emailed cancel link.
+   */
+  cancelled?: boolean | null;
+  cancelledAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "emails".
  */
@@ -338,28 +405,6 @@ export interface Email {
    * When email was last sent.
    */
   sentAt?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "rsvps".
- */
-export interface Rsvp {
-  id: number;
-  email: string;
-  name?: string | null;
-  event: number | Event;
-  /**
-   * Designates whether owner of this email has unsubscribed from further notifs.
-   */
-  unsubscribed?: boolean | null;
-  cancelToken?: string | null;
-  /**
-   * Guest cancelled via their emailed cancel link.
-   */
-  cancelled?: boolean | null;
-  cancelledAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -747,6 +792,14 @@ export interface PayloadLockedDocument {
         value: number | Event;
       } | null)
     | ({
+        relationTo: 'event-series';
+        value: number | EventSeries;
+      } | null)
+    | ({
+        relationTo: 'series-subscriptions';
+        value: number | SeriesSubscription;
+      } | null)
+    | ({
         relationTo: 'emails';
         value: number | Email;
       } | null)
@@ -909,6 +962,7 @@ export interface EventsSelect<T extends boolean = true> {
   slug?: T;
   published?: T;
   eventType?: T;
+  series?: T;
   start?: T;
   end?: T;
   location_name?: T;
@@ -936,6 +990,30 @@ export interface EventsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "event-series_select".
+ */
+export interface EventSeriesSelect<T extends boolean = true> {
+  name?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series-subscriptions_select".
+ */
+export interface SeriesSubscriptionsSelect<T extends boolean = true> {
+  series?: T;
+  email?: T;
+  name?: T;
+  startsAt?: T;
+  joinedWith?: T;
+  stoppedAt?: T;
+  token?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "emails_select".
  */
 export interface EmailsSelect<T extends boolean = true> {
@@ -955,6 +1033,9 @@ export interface RsvpsSelect<T extends boolean = true> {
   email?: T;
   name?: T;
   event?: T;
+  subscribeTo?: T;
+  autoSubscription?: T;
+  seriesRemoved?: T;
   unsubscribed?: T;
   cancelToken?: T;
   cancelled?: T;

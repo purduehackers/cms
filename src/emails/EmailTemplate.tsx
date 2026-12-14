@@ -32,16 +32,18 @@ interface EmailTemplateProps {
   locationUrl?: string
   ctaLabel?: string
   ctaUrl?: string
+  cancelUrl?: string | null
+  seriesUrl?: string | null
 }
 
 export const EmailTemplate = ({
   heading,
   previewText,
   body,
-  locationName,
-  locationUrl,
   ctaLabel,
   ctaUrl,
+  cancelUrl,
+  seriesUrl,
 }: EmailTemplateProps) => {
   const paragraphs = body.split('\n\n').filter(Boolean)
 
@@ -78,6 +80,21 @@ export const EmailTemplate = ({
                     {paragraph}
                   </Text>
                 ))}
+                {cancelUrl && (
+                  <Text className="font-15 m-0 mt-[18px] font-sans">
+                    <Link href={cancelUrl} className="text-fg underline">
+                      Cancel this date
+                    </Link>
+                    {seriesUrl && (
+                      <>
+                        {' · '}
+                        <Link href={seriesUrl} className="text-fg underline">
+                          Manage recurring RSVPs
+                        </Link>
+                      </>
+                    )}
+                  </Text>
+                )}
                 <Text className="font-14 text-fg-2 m-0 mt-[18px] font-sans">
                   – 💛 Purdue Hackers –
                 </Text>

@@ -17,8 +17,19 @@ Payload 3 admin CMS, deployed on Vercel, backed by Turso (libSQL) and Vercel Blo
 - `ServiceAccounts` — API-key-only accounts for bots/integrations
 - `Media` — Vercel Blob-backed uploads
 - `Events`, `Rsvps`, `Emails` — events + email blasts
+- `EventSeries`, `SeriesSubscriptions` — recurring RSVP lists and guest enrollments
 - `HackNightSessions` — hack night content
 - `ShelterProjects`, `Ugrants` — public-facing project showcases
+
+## Recurring RSVPs
+
+Create an **Event Series** in the Events group. Select it under **Recurring RSVP series** on each date. Leave the field empty for a one-time event. Hack Night uses its own series automatically.
+
+Guests who RSVP on the events site join that date and later published dates in the same series. The confirmation email links to the guest’s upcoming dates. Skipping a date leaves the subscription active. Stopping removes upcoming automatic RSVPs and preserves direct signups. Luma events and drafts receive no automatic RSVPs.
+
+The `recurring_rsvps` migration assigns existing Hack Night events to the series. It leaves existing guests unenrolled. SQLite triggers create ordinary RSVP rows at signup and publication without sending a confirmation for each date. Preserve the triggers and custom indexes when rebuilding these tables in future migrations.
+
+Run the integration suite against a disposable local database and in-memory mailbox with `NODE_ENV=production node --import tsx --test tests/recurring-rsvps.integration.mjs`.
 
 ## Local development
 
