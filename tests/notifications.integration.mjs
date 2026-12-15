@@ -146,8 +146,128 @@ test('notification settings are private and independent of attendance', async (t
       .rows[0].n,
     3,
   )
+  const member = 'member@example.org'
+  const callAuth = (body, authHeader = 'service-accounts API-Key ' + apiKey) =>
+    serve(
+      new Request('http://localhost/api/weekly-alerts/preferences', {
+        method: 'POST',
+        headers: {
+          ...(authHeader ? { Authorization: authHeader } : {}),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      }),
+    ).then(async (res) => ({ status: res.status, body: await res.json() }))
+  assert.equal((await callAuth({ action: 'authenticated-status', email: member }, '')).status, 401)
+  assert.equal((await callAuth({ action: 'authenticated-status', email: 'bad' })).status, 400)
+  assert.equal(
+    (
+      await callAuth({
+        action: 'authenticated-settings',
+        email: 'bad',
+        ...defaults,
+        mutedSeries: [],
+      })
+    ).status,
+    400,
+  )
+
+  await post('?depth=0', { event: a.id, email: ' Member@EXAMPLE.ORG '.trim(), subscribeTo: 1 })
+  await post('?depth=0', { event: c.id, email: member, subscribeTo: series.id })
+  const attendanceWithMember = await attendance()
+
+  const initialMember = await callAuth({
+    action: 'authenticated-status',
+    email: '  MEMBER@example.org ',
+  })
+  assert.equal(initialMember.status, 200)
+  assert.deepEqual(
+    {
+      ...initialMember.body,
+      series: initialMember.body.series.sort((x, y) => x.id - y.id),
+    },
+    {
+      ...defaults,
+      series: [
+        { id: 1, name: 'Hack Night', muted: false },
+        { id: series.id, name: 'Studio', muted: false },
+      ],
+    },
+  )
+
+  assert.equal(
+    (
+      await callAuth({
+        action: 'authenticated-settings',
+        email: member,
+        active: true,
+        useHistory: false,
+        workshops: true,
+        shows: false,
+        confirmations: false,
+        reminders: true,
+        updates: false,
+        mutedSeries: [1, 99999],
+      })
+    ).status,
+    200,
+  )
+  const savedMember = await callAuth({ action: 'authenticated-status', email: member })
+  assert.deepEqual(
+    {
+      ...savedMember.body,
+      series: savedMember.body.series.sort((x, y) => x.id - y.id),
+    },
+    {
+      active: true,
+      useHistory: false,
+      workshops: true,
+      shows: false,
+      confirmations: false,
+      reminders: true,
+      updates: false,
+      series: [
+        { id: 1, name: 'Hack Night', muted: true },
+        { id: series.id, name: 'Studio', muted: false },
+      ],
+    },
+  )
+  assert.deepEqual(await eventRecipients(payload, a.id, 'reminders'), [other])
+  assert.deepEqual(await eventRecipients(payload, c.id, 'reminders'), [member])
+  assert.deepEqual(await eventRecipients(payload, c.id, 'updates'), [email])
+  emails.length = 0
+  await post('?depth=0', { event: c.id, email: member })
+  assert.equal(emails.length, 0)
+
+  assert.equal(
+    (
+      await callAuth({
+        action: 'authenticated-settings',
+        email: member,
+        active: false,
+        useHistory: false,
+        workshops: true,
+        shows: false,
+        confirmations: false,
+        reminders: false,
+        updates: true,
+        mutedSeries: [],
+      })
+    ).status,
+    200,
+  )
+  const disabledMember = await callAuth({ action: 'authenticated-status', email: member })
+  assert.equal(disabledMember.body.active, false)
+  assert.equal(disabledMember.body.reminders, false)
+  assert.equal(disabledMember.body.updates, true)
+  assert.deepEqual(
+    disabledMember.body.series.map((s) => s.muted),
+    [false, false],
+  )
+  assert.deepEqual(await attendance(), attendanceWithMember)
+
   const migration = migrations.find((m) => m.name.endsWith('notification_settings'))
   await migration.down({ db: payload.db.drizzle })
   await migration.up({ db: payload.db.drizzle })
-  assert.deepEqual(await attendance(), before)
+  assert.deepEqual(await attendance(), attendanceWithMember)
 })
