@@ -73,6 +73,7 @@ export interface Config {
     'service-accounts': ServiceAccount;
     media: Media;
     events: Event;
+    'weekly-alerts': WeeklyAlert;
     'event-series': EventSeries;
     'series-subscriptions': SeriesSubscription;
     emails: Email;
@@ -94,6 +95,7 @@ export interface Config {
     'service-accounts': ServiceAccountsSelect<false> | ServiceAccountsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     events: EventsSelect<false> | EventsSelect<true>;
+    'weekly-alerts': WeeklyAlertsSelect<false> | WeeklyAlertsSelect<true>;
     'event-series': EventSeriesSelect<false> | EventSeriesSelect<true>;
     'series-subscriptions': SeriesSubscriptionsSelect<false> | SeriesSubscriptionsSelect<true>;
     emails: EmailsSelect<false> | EmailsSelect<true>;
@@ -272,6 +274,10 @@ export interface Event {
   published: boolean;
   eventType: string;
   /**
+   * Optional. Reuse a topic like Hardware or Music to connect events across categories in weekly alerts. The event type already matches automatically.
+   */
+  tags?: string[] | null;
+  /**
    * Leave empty for a one-time event. Guests also RSVP to later published dates in this series. Luma events are excluded.
    */
   series?: (number | null) | EventSeries;
@@ -335,6 +341,29 @@ export interface Event {
 export interface EventSeries {
   id: number;
   name: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Personal event alerts. Only confirmed addresses receive matches. RSVP and series settings are separate.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "weekly-alerts".
+ */
+export interface WeeklyAlert {
+  id: number;
+  email: string;
+  useHistory?: boolean | null;
+  workshops?: boolean | null;
+  shows?: boolean | null;
+  requestedAt: string;
+  confirmedAt?: string | null;
+  stoppedAt?: string | null;
+  lastSentAt?: string | null;
+  sentWeek?: string | null;
+  claimedAt?: string | null;
+  requestHash?: string | null;
+  stopToken?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -794,6 +823,10 @@ export interface PayloadLockedDocument {
         value: number | Event;
       } | null)
     | ({
+        relationTo: 'weekly-alerts';
+        value: number | WeeklyAlert;
+      } | null)
+    | ({
         relationTo: 'event-series';
         value: number | EventSeries;
       } | null)
@@ -964,6 +997,7 @@ export interface EventsSelect<T extends boolean = true> {
   slug?: T;
   published?: T;
   eventType?: T;
+  tags?: T;
   series?: T;
   start?: T;
   end?: T;
@@ -987,6 +1021,26 @@ export interface EventsSelect<T extends boolean = true> {
   send?: T;
   sentAt?: T;
   remindersSent?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "weekly-alerts_select".
+ */
+export interface WeeklyAlertsSelect<T extends boolean = true> {
+  email?: T;
+  useHistory?: T;
+  workshops?: T;
+  shows?: T;
+  requestedAt?: T;
+  confirmedAt?: T;
+  stoppedAt?: T;
+  lastSentAt?: T;
+  sentWeek?: T;
+  claimedAt?: T;
+  requestHash?: T;
+  stopToken?: T;
   updatedAt?: T;
   createdAt?: T;
 }

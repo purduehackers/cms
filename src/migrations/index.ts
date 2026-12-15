@@ -7,6 +7,7 @@ import * as migration_20260922_165051 from './20260922_165051';
 import * as migration_20261029_194954_enable_cms_mcp from './20261029_194954_enable_cms_mcp';
 import * as migration_20261214_173127_recurring_rsvps from './20261214_173127_recurring_rsvps';
 import * as migration_20261214_231304_series_reminders from './20261214_231304_series_reminders';
+import * as migration_20261215_032536_weekly_alerts from './20261215_032536_weekly_alerts';
 
 export const migrations = [
   {
@@ -52,6 +53,11 @@ export const migrations = [
   {
     up: migration_20261214_231304_series_reminders.up,
     down: migration_20261214_231304_series_reminders.down,
-    name: '20261214_231304_series_reminders'
+    name: '20261214_231304_series_reminders',
+  },
+  {
+    up: migration_20261215_032536_weekly_alerts.up,
+    down: migration_20261215_032536_weekly_alerts.down,
+    name: '20261215_032536_weekly_alerts'
   },
 ];

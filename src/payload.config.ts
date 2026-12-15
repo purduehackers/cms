@@ -11,6 +11,7 @@ import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { hasAnyRoles } from './collections/auth-utils'
 import { Emails } from './collections/Emails'
 import { EventSeries, SeriesSubscriptions } from './collections/EventSeries'
+import { WeeklyAlerts } from './collections/WeeklyAlerts'
 import { Events } from './collections/Events'
 import { HackNightSessions } from './collections/HackNightSessions'
 import { Media } from './collections/Media'
@@ -63,6 +64,7 @@ export default buildConfig({
     ServiceAccounts,
     Media,
     Events,
+    WeeklyAlerts,
     EventSeries,
     SeriesSubscriptions,
     Emails,

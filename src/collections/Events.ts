@@ -270,6 +270,17 @@ export const Events: CollectionConfig = {
       },
     },
     {
+      name: 'tags',
+      type: 'text',
+      hasMany: true,
+      maxLength: 48,
+      label: 'Topics',
+      admin: {
+        description:
+          'Optional. Reuse a topic like Hardware or Music to connect events across categories in weekly alerts. The event type already matches automatically.',
+      },
+    },
+    {
       name: 'series',
       type: 'relationship',
       relationTo: 'event-series',
