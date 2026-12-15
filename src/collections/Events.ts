@@ -1,3 +1,4 @@
+import { eventRecipients } from './notificationRecipients'
 import type {
   CollectionAfterChangeHook,
   CollectionBeforeValidateHook,
@@ -106,9 +107,10 @@ async function getEmailData(eventDoc: Event, guest?: { cancelToken: string; seri
     ? `${EVENTS_SITE_URL}/rsvp/cancel?token=${encodeURIComponent(guest.cancelToken)}`
     : null
   const seriesUrl = guest ? `${EVENTS_SITE_URL}/rsvp/series#${guest.seriesToken}` : null
-  const text = guest
-    ? `${body}\n\nCancel this date: ${cancelUrl}\n\nManage or stop recurring RSVPs: ${seriesUrl}`
-    : body
+  const text =
+    (guest
+      ? `${body}\n\nCancel this date: ${cancelUrl}\n\nManage or stop recurring RSVPs: ${seriesUrl}`
+      : body) + `\n\nNotification settings: ${EVENTS_SITE_URL}/notifications`
 
   // Generate html from React Email
   const html = await renderEmailTemplate({
@@ -129,28 +131,7 @@ async function getEmailData(eventDoc: Event, guest?: { cancelToken: string; seri
 // in the emails collection. Shared by the manual "send" checkbox hook and the
 // /send-reminders endpoint.
 async function sendEventBlast(req: PayloadRequest, doc: Event): Promise<number> {
-  const rsvpResults = await req.payload.find({
-    collection: 'rsvps',
-    depth: 0,
-    limit: 0,
-    pagination: false,
-    overrideAccess: false,
-    req,
-    select: {
-      email: true,
-    },
-    where: {
-      and: [
-        { event: { equals: doc.id } },
-        { unsubscribed: { equals: false } },
-        { cancelled: { not_equals: true } },
-      ],
-    },
-  })
-
-  const recipients = rsvpResults.docs
-    .map((rsvp) => rsvp.email)
-    .filter((email) => typeof email === 'string' && email.trim())
+  const recipients = await eventRecipients(req.payload, doc.id, 'reminders')
 
   const emailInfo = await getEmailData(doc)
   if (recipients.length > 0 && emailInfo) {

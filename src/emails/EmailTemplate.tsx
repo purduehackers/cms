@@ -201,13 +201,13 @@ export const EmailTemplate = ({
                 </Column>
               </Row>
               <Row align="left">
-                <Column className="hidden w-full pt-5 align-top">
-                  <Text className="font-11 text-fg-2 m-0 max-w-[160px] font-sans">
-                    <Link href="https://example.com/" className="text-fg-2">
-                      Unsubscribe
-                    </Link>{' '}
-                    from Purdue Hackers emails.
-                  </Text>
+                <Column className="w-full pt-5 align-top">
+                  <Link
+                    href="https://events.purduehackers.com/notifications"
+                    className="text-fg underline text-14 font-sans"
+                  >
+                    Notification settings
+                  </Link>
                 </Column>
               </Row>
             </Section>

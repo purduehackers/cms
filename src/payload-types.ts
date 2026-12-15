@@ -345,7 +345,7 @@ export interface EventSeries {
   createdAt: string;
 }
 /**
- * Personal event alerts. Only confirmed addresses receive matches. RSVP and series settings are separate.
+ * Email preferences only. Weekly matches require explicit opt-in. Changing email settings never changes attendance.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "weekly-alerts".
@@ -353,6 +353,19 @@ export interface EventSeries {
 export interface WeeklyAlert {
   id: number;
   email: string;
+  settingsSavedAt?: string | null;
+  confirmations?: boolean | null;
+  reminders?: boolean | null;
+  updates?: boolean | null;
+  mutedSeries?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   useHistory?: boolean | null;
   workshops?: boolean | null;
   shows?: boolean | null;
@@ -1030,6 +1043,11 @@ export interface EventsSelect<T extends boolean = true> {
  */
 export interface WeeklyAlertsSelect<T extends boolean = true> {
   email?: T;
+  settingsSavedAt?: T;
+  confirmations?: T;
+  reminders?: T;
+  updates?: T;
+  mutedSeries?: T;
   useHistory?: T;
   workshops?: T;
   shows?: T;

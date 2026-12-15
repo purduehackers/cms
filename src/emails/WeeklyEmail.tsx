@@ -16,7 +16,7 @@ import type { PickedEvent } from '../weekly/match'
 import { formatEventStart } from './format'
 import { EVENTS_SITE_URL, getEventPageUrl } from '../collections/Events'
 
-const site = EVENTS_SITE_URL + '/weekly'
+const site = EVENTS_SITE_URL + '/notifications'
 const purple = '#6926CC'
 const small = { fontSize: '14px', lineHeight: '22px', color: '#5a5364' }
 const label = {
@@ -67,7 +67,7 @@ function Frame({
               height="30"
             />
             <Text style={{ ...label, margin: '16px 0 0', color: '#fdfa4a' }}>
-              Purdue Hackers / Weekly alerts
+              Purdue Hackers / Events
             </Text>
             <Heading
               style={{
@@ -89,16 +89,16 @@ function Frame({
 
 export async function settingsEmail(token: string) {
   const url = site + '#settings/' + token
-  const subject = 'Choose your weekly event alerts'
+  const subject = 'Your notification settings'
   const intro =
-    'Choose which Purdue Hackers events you want to hear about. We’ll send one email on Monday mornings when we find a match.'
+    'Choose which event emails to receive, including RSVP confirmations, reminders, organizer updates and weekly recommendations. Your RSVPs stay the same.'
   const note =
     'This link expires in 24 hours. If you didn’t request it, ignore this email. Your settings won’t change.'
   return {
     subject,
     text: [intro, url, note].join('\n\n'),
     html: await render(
-      <Frame title={subject} preview="Review your interests and confirm your email.">
+      <Frame title={subject} preview="Use this private link to choose your Purdue Hackers emails.">
         <Text style={{ fontSize: '16px', lineHeight: '24px' }}>{intro}</Text>
         <Button
           href={url}
@@ -109,7 +109,7 @@ export async function settingsEmail(token: string) {
             padding: '14px 18px',
           }}
         >
-          Choose my alerts
+          Open notification settings
         </Button>
         <Text style={small}>{note}</Text>
       </Frame>,
@@ -137,7 +137,7 @@ export async function weeklyEmail(events: PickedEvent[], token: string) {
     title,
     ...items.map((item) => [item.name + ' (' + item.reason + ')', item.when, item.url].join('\n')),
     note,
-    'Change interests: ' + site,
+    'Notification settings: ' + site,
     'Unsubscribe from weekly alerts: ' + stop,
   ].join('\n\n')
   const html = await render(
@@ -167,7 +167,7 @@ export async function weeklyEmail(events: PickedEvent[], token: string) {
       ))}
       <Text style={small}>{note}</Text>
       <Link href={site} style={link}>
-        Change interests
+        Notification settings
       </Link>
       {' · '}
       <Link href={stop} style={link}>

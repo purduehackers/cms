@@ -39,6 +39,7 @@ async function getEmailData(
 
   const text = [
     intro,
+    `Notification settings: ${EVENTS_SITE_URL}/notifications`,
     cancelUrl && `Cancel this date: ${cancelUrl}`,
     seriesUrl && `Manage recurring RSVPs: ${seriesUrl}`,
   ]
@@ -263,7 +264,11 @@ export const Rsvps: CollectionConfig = {
                 WHERE s.series_id = ${typeof doc.subscribeTo === 'object' ? doc.subscribeTo.id : doc.subscribeTo}
                   AND s.email = ${doc.email} AND s.stopped_at IS NULL`)
             : []
+          const created = series?.owner === doc.id ? { ...doc, seriesToken: series.token } : doc
           try {
+            const [muted] = await payload.db.drizzle.all(sql`
+              SELECT 1 FROM weekly_alerts WHERE email=lower(trim(${doc.email})) AND confirmations=0`)
+            if (muted || doc.unsubscribed) return created
             // Send confirmation email after new rsvp is created
             const eventId = typeof doc.event === 'object' ? doc.event.id : doc.event
             const eventDoc = await payload.findByID({
@@ -294,7 +299,7 @@ export const Rsvps: CollectionConfig = {
           } catch (err) {
             console.error('RSVP email send hook failed:', err)
           }
-          if (series && series.owner === doc.id) return { ...doc, seriesToken: series.token }
+          return created
         }
       },
     ],

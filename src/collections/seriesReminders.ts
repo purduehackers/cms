@@ -1,3 +1,4 @@
+import { acceptsReminders } from './notificationRecipients'
 import { sql } from '@payloadcms/db-sqlite'
 import type { PayloadRequest } from 'payload'
 import type { Event } from '@/payload-types'
@@ -21,7 +22,7 @@ export async function sendSeriesReminders(
       AND (r.auto_subscription_id = s.id OR r.subscribe_to_id = s.series_id)
     WHERE e.id = ${event.id} AND e.published = 1 AND coalesce(e.luma_url, '') = ''
       AND e.start = ${event.start} AND coalesce(e.reminders_sent, 0) = 0
-      AND r.cancelled = 0 AND r.unsubscribed = 0 AND r.reminder_sent_at IS NULL`
+      AND r.cancelled = 0 AND r.unsubscribed = 0 AND r.reminder_sent_at IS NULL AND ${acceptsReminders}`
 
   const guests = await db.all<Guest>(sql`
     SELECT r.id, s.email, r.cancel_token AS cancelToken, s.token AS seriesToken ${pending}`)

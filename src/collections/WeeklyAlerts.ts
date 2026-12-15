@@ -5,12 +5,13 @@ import { isEditor, nobody } from './auth-utils'
 
 export const WeeklyAlerts: CollectionConfig = {
   slug: 'weekly-alerts',
+  labels: { singular: 'Notification setting', plural: 'Notification settings' },
   admin: {
     group: 'Events',
     useAsTitle: 'email',
     defaultColumns: ['email', 'confirmedAt', 'stoppedAt', 'lastSentAt'],
     description:
-      'Personal event alerts. Only confirmed addresses receive matches. RSVP and series settings are separate.',
+      'Email preferences only. Weekly matches require explicit opt-in. Changing email settings never changes attendance.',
   },
   access: { read: isEditor, create: nobody, update: nobody, delete: nobody },
   endpoints: [
@@ -19,6 +20,11 @@ export const WeeklyAlerts: CollectionConfig = {
   ],
   fields: [
     { name: 'email', type: 'email', unique: true, required: true },
+    { name: 'settingsSavedAt', type: 'date' },
+    { name: 'confirmations', label: 'RSVP confirmations', type: 'checkbox', defaultValue: true },
+    { name: 'reminders', label: 'Event reminders', type: 'checkbox', defaultValue: true },
+    { name: 'updates', label: 'Organizer updates', type: 'checkbox', defaultValue: true },
+    { name: 'mutedSeries', type: 'json', admin: { hidden: true } },
     { name: 'useHistory', label: 'Match past RSVPs', type: 'checkbox', defaultValue: true },
     { name: 'workshops', type: 'checkbox', defaultValue: false },
     { name: 'shows', type: 'checkbox', defaultValue: false },

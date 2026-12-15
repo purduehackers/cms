@@ -42,10 +42,12 @@ export function matchEvents(
     if (excluded.has(event.id)) continue
     const type = category(event.eventType)
     const shared = event.tags.find((tag) => norm(tag) && tags.has(norm(tag)))
-    if (type && type !== 'other' && types.has(type)) {
-      result.push({ ...event, reason: type })
-    } else if (shared) {
+    // Legacy 'Special' records span everything from recruiting to Hack Lite.
+    // Only a shared topic makes two such events related.
+    if (shared) {
       result.push({ ...event, reason: shared.trim() })
+    } else if (type && !['special', 'event', 'other'].includes(type) && types.has(type)) {
+      result.push({ ...event, reason: type })
     }
   }
   return result.sort((a, b) => a.start.localeCompare(b.start))

@@ -1,3 +1,5 @@
+import { eventRecipients } from './notificationRecipients'
+import { EVENTS_SITE_URL, getEventPageUrl } from './Events'
 import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
 import { hasAnyRoles, isEditor } from './auth-utils'
 import { renderEmailTemplate } from '@/emails/EmailTemplate'
@@ -79,41 +81,19 @@ export const Emails: CollectionConfig = {
           req,
         })
 
-        // All RSVPs for this event
-        const rsvpResults = await req.payload.find({
-          collection: 'rsvps',
-          depth: 0,
-          limit: 0,
-          pagination: false,
-          overrideAccess: false,
-          req,
-          select: {
-            email: true,
-          },
-          where: {
-            and: [
-              { event: { equals: eventDoc.id } },
-              { unsubscribed: { equals: false } },
-              { cancelled: { not_equals: true } },
-            ],
-          },
-        })
-
-        const recipients = rsvpResults.docs
-          .map((rsvp) => rsvp.email)
-          .filter((email) => typeof email === 'string' && email.trim())
+        const recipients = await eventRecipients(req.payload, eventDoc.id, 'updates')
 
         const subject = doc.subject
         const body = doc.body
         const previewText = doc.body
-        const text = body
+        const text = body + `\n\nNotification settings: ${EVENTS_SITE_URL}/notifications`
         const html = await renderEmailTemplate({
           heading: subject,
           previewText,
           body,
           locationName: eventDoc?.location_name,
           locationUrl: eventDoc?.location_url,
-          ctaUrl: `https://events.purduehackers.com/events/${eventDoc.id}`,
+          ctaUrl: getEventPageUrl(eventDoc),
         })
 
         // Send email blast

@@ -35,7 +35,7 @@ export async function runWeeklyAlerts(payload: Payload, now: Date) {
   // records even after the private settings link has expired.
   const expired = new Date(now.getTime() - 24 * 3600_000).toISOString()
   await db.run(
-    sql`DELETE FROM weekly_alerts WHERE confirmed_at IS NULL AND requested_at < ${expired}`,
+    sql`DELETE FROM weekly_alerts WHERE confirmed_at IS NULL AND settings_saved_at IS NULL AND requested_at < ${expired}`,
   )
   const eligible = sql`confirmed_at IS NOT NULL AND stopped_at IS NULL AND stop_token IS NOT NULL
     AND (sent_week IS NULL OR sent_week <> ${window.week})

@@ -63,30 +63,67 @@ export const preferences: PayloadHandler = async (req) => {
       use_history: number
       workshops: number
       shows: number
+      confirmations: number
+      reminders: number
+      updates: number
+      series: string
     }>(sql`
-      SELECT confirmed_at IS NOT NULL AND stopped_at IS NULL AS active, use_history, workshops, shows
-      FROM weekly_alerts WHERE ${verified}`)
+      SELECT confirmed_at IS NOT NULL AND stopped_at IS NULL AS active, use_history, workshops, shows,
+        confirmations, reminders, updates,
+        (SELECT json_group_array(json_object('id',es.id,'name',es.name,
+          'muted',EXISTS (SELECT 1 FROM json_each(w.muted_series) WHERE value=es.id)))
+         FROM series_subscriptions s JOIN event_series es ON es.id=s.series_id
+         WHERE s.email=w.email AND s.stopped_at IS NULL) AS series
+      FROM weekly_alerts w WHERE ${verified}`)
     if (!row) return invalid()
+    const series = JSON.parse(row.series) as { id: number; name: string; muted: number }[]
     return response({
       active: !!row.active,
       useHistory: !!row.use_history,
       workshops: !!row.workshops,
       shows: !!row.shows,
+      confirmations: !!row.confirmations,
+      reminders: !!row.reminders,
+      updates: !!row.updates,
+      series: series.map(({ id, name, muted }) => ({ id, name, muted: !!muted })),
     })
   }
-  if (action !== 'save') return invalid()
-  const { useHistory, workshops, shows } = body
+  if (action !== 'save' && action !== 'settings') return invalid()
+  const { useHistory, workshops, shows, confirmations, reminders, updates, mutedSeries } = body
+  // Old /weekly clients can still confirm recommendations. Only a complete
+  // settings submission can change the other kinds of email.
+  const active = action === 'save' ? true : body.active
   if (
-    ![useHistory, workshops, shows].every((v) => typeof v === 'boolean') ||
-    !(useHistory || workshops || shows)
+    ![active, useHistory, workshops, shows].every((v) => typeof v === 'boolean') ||
+    (active && !(useHistory || workshops || shows))
   ) {
     return response({ error: 'Choose an interest' }, 400)
   }
+  let settings = sql``
+  if (action === 'settings') {
+    if (
+      ![confirmations, reminders, updates].every((v) => typeof v === 'boolean') ||
+      !Array.isArray(mutedSeries) ||
+      mutedSeries.length > 500 ||
+      !mutedSeries.every((id) => Number.isSafeInteger(id) && id > 0)
+    )
+      return invalid()
+    settings = sql`settings_saved_at=${stamp}, confirmations=${Number(confirmations)},
+      reminders=${Number(reminders)}, updates=${Number(updates)},
+      muted_series=(SELECT json_group_array(s.series_id) FROM series_subscriptions s
+        WHERE s.email=weekly_alerts.email AND s.stopped_at IS NULL
+        AND s.series_id IN (SELECT value FROM json_each(${JSON.stringify(mutedSeries)}))),`
+  }
+  const enrollment = active
+    ? sql`confirmed_at=CASE WHEN stopped_at IS NULL AND confirmed_at IS NOT NULL THEN confirmed_at ELSE ${stamp} END,
+        stopped_at=NULL, stop_token=coalesce(stop_token,lower(hex(randomblob(32))))`
+    : sql`stopped_at=CASE WHEN confirmed_at IS NOT NULL THEN coalesce(stopped_at,${stamp}) END,
+        stop_token=NULL`
+  // Consume the one-time proof and apply all changes atomically. Attendance
+  // and recurring enrollments are never written by notification settings.
   const result = await db.all(sql`UPDATE weekly_alerts
-    SET use_history=${Number(useHistory)}, workshops=${Number(workshops)}, shows=${Number(shows)},
-      confirmed_at=CASE WHEN stopped_at IS NULL AND confirmed_at IS NOT NULL THEN confirmed_at ELSE ${stamp} END,
-      stopped_at=NULL, updated_at=${stamp}, request_hash=NULL,
-      stop_token=coalesce(stop_token,lower(hex(randomblob(32))))
+    SET ${settings} use_history=${Number(useHistory)}, workshops=${Number(workshops)}, shows=${Number(shows)},
+      updated_at=${stamp}, request_hash=NULL, ${enrollment}
     WHERE ${verified} RETURNING id`)
   return result.length ? response({ ok: true }) : invalid()
 }
