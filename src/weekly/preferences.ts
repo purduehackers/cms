@@ -9,6 +9,28 @@ const response = (data: object, status = 200) =>
   Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 const invalid = () => response({ error: 'Invalid or expired link' }, 400)
 
+function normalizeEmail(value: unknown): string | null {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  if (
+    !email ||
+    email.length > 254 ||
+    !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)
+  ) {
+    return null
+  }
+  return email
+}
+
+function validFullSettings(body: Record<string, unknown>): boolean {
+  const { confirmations, reminders, updates, mutedSeries } = body
+  return (
+    [confirmations, reminders, updates].every((v) => typeof v === 'boolean') &&
+    Array.isArray(mutedSeries) &&
+    mutedSeries.length <= 500 &&
+    mutedSeries.every((id) => Number.isSafeInteger(id) && id > 0)
+  )
+}
+
 export const preferences: PayloadHandler = async (req) => {
   if (hasAnyRoles('events_website')({ req }) !== true) return response({}, 401)
   const body = (await req.json?.().catch(() => ({}))) ?? {}
@@ -18,8 +40,8 @@ export const preferences: PayloadHandler = async (req) => {
   const stamp = now.toISOString()
 
   if (action === 'request') {
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-    if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
+    const email = normalizeEmail(body.email)
+    if (!email) {
       return response({ error: 'Invalid email' }, 400)
     }
     const key = randomBytes(32).toString('hex')
@@ -42,6 +64,115 @@ export const preferences: PayloadHandler = async (req) => {
         return response({ error: 'Could not send settings link' }, 502)
       }
     }
+    return response({ ok: true })
+  }
+
+  if (action === 'authenticated-status') {
+    const email = normalizeEmail(body.email)
+    if (!email) {
+      return response({ error: 'Invalid email' }, 400)
+    }
+    const [row] = await db.all<{
+      active: number
+      use_history: number
+      workshops: number
+      shows: number
+      confirmations: number
+      reminders: number
+      updates: number
+      muted_series: string | null
+    }>(sql`
+      SELECT confirmed_at IS NOT NULL AND stopped_at IS NULL AS active, use_history, workshops, shows,
+        confirmations, reminders, updates, muted_series
+      FROM weekly_alerts WHERE email=${email}`)
+    const subs = await db.all<{ id: number; name: string }>(sql`
+      SELECT es.id, es.name
+      FROM series_subscriptions s JOIN event_series es ON es.id=s.series_id
+      WHERE s.email=${email} AND s.stopped_at IS NULL`)
+    let mutedIds = new Set<number>()
+    if (row?.muted_series) {
+      try {
+        const parsed = JSON.parse(row.muted_series)
+        if (Array.isArray(parsed)) {
+          mutedIds = new Set(parsed.filter((v): v is number => typeof v === 'number'))
+        }
+      } catch {
+        mutedIds = new Set()
+      }
+    }
+    const series = subs.map(({ id, name }) => ({ id, name, muted: mutedIds.has(id) }))
+    if (!row) {
+      return response({
+        active: false,
+        useHistory: true,
+        workshops: false,
+        shows: false,
+        confirmations: true,
+        reminders: true,
+        updates: true,
+        series,
+      })
+    }
+    return response({
+      active: !!row.active,
+      useHistory: !!row.use_history,
+      workshops: !!row.workshops,
+      shows: !!row.shows,
+      confirmations: !!row.confirmations,
+      reminders: !!row.reminders,
+      updates: !!row.updates,
+      series,
+    })
+  }
+
+  if (action === 'authenticated-settings') {
+    const email = normalizeEmail(body.email)
+    if (!email) {
+      return response({ error: 'Invalid email' }, 400)
+    }
+    const { active, useHistory, workshops, shows, confirmations, reminders, updates, mutedSeries } =
+      body
+    if (
+      ![active, useHistory, workshops, shows].every((v) => typeof v === 'boolean') ||
+      (active && !(useHistory || workshops || shows))
+    ) {
+      return response({ error: 'Choose an interest' }, 400)
+    }
+    if (!validFullSettings(body)) {
+      return response({ error: 'Invalid settings' }, 400)
+    }
+    const insertConfirmedAt = active ? stamp : null
+    const updateEnrollment = active
+      ? sql`confirmed_at=CASE WHEN weekly_alerts.stopped_at IS NULL AND weekly_alerts.confirmed_at IS NOT NULL THEN weekly_alerts.confirmed_at ELSE ${stamp} END,
+          stopped_at=NULL, stop_token=coalesce(weekly_alerts.stop_token,lower(hex(randomblob(32))))`
+      : sql`stopped_at=CASE WHEN weekly_alerts.confirmed_at IS NOT NULL THEN coalesce(weekly_alerts.stopped_at,${stamp}) END,
+          stop_token=NULL`
+    const mutedJson = JSON.stringify(mutedSeries)
+    const stopTokenExpr = active ? sql`lower(hex(randomblob(32)))` : sql`NULL`
+    await db.run(sql`
+      INSERT INTO weekly_alerts (
+        email, requested_at, settings_saved_at, confirmations, reminders, updates,
+        muted_series, use_history, workshops, shows, confirmed_at, stopped_at, stop_token
+      )
+      VALUES (
+        ${email}, ${stamp}, ${stamp}, ${Number(confirmations)}, ${Number(reminders)}, ${Number(updates)},
+        (SELECT json_group_array(s.series_id) FROM series_subscriptions s
+          WHERE s.email=${email} AND s.stopped_at IS NULL
+          AND s.series_id IN (SELECT value FROM json_each(${mutedJson}))),
+        ${Number(useHistory)}, ${Number(workshops)}, ${Number(shows)},
+        ${insertConfirmedAt}, NULL, ${stopTokenExpr}
+      )
+      ON CONFLICT(email) DO UPDATE SET
+        settings_saved_at=excluded.settings_saved_at,
+        confirmations=excluded.confirmations,
+        reminders=excluded.reminders,
+        updates=excluded.updates,
+        muted_series=excluded.muted_series,
+        use_history=excluded.use_history,
+        workshops=excluded.workshops,
+        shows=excluded.shows,
+        updated_at=${stamp},
+        ${updateEnrollment}`)
     return response({ ok: true })
   }
 
@@ -101,13 +232,7 @@ export const preferences: PayloadHandler = async (req) => {
   }
   let settings = sql``
   if (action === 'settings') {
-    if (
-      ![confirmations, reminders, updates].every((v) => typeof v === 'boolean') ||
-      !Array.isArray(mutedSeries) ||
-      mutedSeries.length > 500 ||
-      !mutedSeries.every((id) => Number.isSafeInteger(id) && id > 0)
-    )
-      return invalid()
+    if (!validFullSettings(body)) return invalid()
     settings = sql`settings_saved_at=${stamp}, confirmations=${Number(confirmations)},
       reminders=${Number(reminders)}, updates=${Number(updates)},
       muted_series=(SELECT json_group_array(s.series_id) FROM series_subscriptions s
