@@ -1,3 +1,4 @@
+import { sendBlast } from './sendBlast'
 import { eventRecipients } from './notificationRecipients'
 import { EVENTS_SITE_URL, getEventPageUrl } from './Events'
 import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
@@ -98,13 +99,7 @@ export const Emails: CollectionConfig = {
 
         // Send email blast
         if (recipients.length > 0) {
-          await req.payload.sendEmail({
-            // Real recipients are bcc'd, so the To is only the copy we keep. It
-            // has to be an address Email Routing delivers, or that copy goes
-            // nowhere.
-            to: 'team@purduehackers.com',
-            replyTo: 'team@purduehackers.com',
-            bcc: recipients,
+          await sendBlast(req.payload, recipients, {
             subject,
             text,
             html,

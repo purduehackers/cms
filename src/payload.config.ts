@@ -104,15 +104,15 @@ export default buildConfig({
   ],
   email: wrapAdapterWithSentry(
     nodemailerAdapter({
-      defaultFromAddress: 'events@purduehackers.com',
+      defaultFromAddress: 'events@mail.purduehackers.com',
       defaultFromName: 'Purdue Hackers',
       transportOptions: {
-        host: 'smtp.mx.cloudflare.net',
+        host: 'smtp.resend.com',
         port: 465,
         secure: true,
         auth: {
-          user: 'api_token',
-          pass: process.env.CLOUDFLARE_API_TOKEN,
+          user: 'resend',
+          pass: process.env.RESEND_API_KEY,
         },
       },
     }),

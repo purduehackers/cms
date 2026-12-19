@@ -1,3 +1,4 @@
+import { sendBlast } from './sendBlast'
 import { eventRecipients } from './notificationRecipients'
 import type {
   CollectionAfterChangeHook,
@@ -135,12 +136,7 @@ async function sendEventBlast(req: PayloadRequest, doc: Event): Promise<number> 
 
   const emailInfo = await getEmailData(doc)
   if (recipients.length > 0 && emailInfo) {
-    await req.payload.sendEmail({
-      // Real recipients are bcc'd, so the To is only the copy we keep. It has to
-      // be an address Email Routing delivers, or that copy goes nowhere.
-      to: 'team@purduehackers.com',
-      replyTo: 'team@purduehackers.com',
-      bcc: recipients,
+    await sendBlast(req.payload, recipients, {
       subject: emailInfo.subject,
       text: emailInfo.text,
       html: emailInfo.html,

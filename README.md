@@ -51,8 +51,7 @@ See `.env.example`. Required for production:
 | `TURSO_DATABASE_URL`     | `libsql://…turso.io` connection URL                |
 | `TURSO_AUTH_TOKEN`       | Turso DB auth token                                |
 | `BLOB_READ_WRITE_TOKEN`  | Vercel Blob token (auto-set on Vercel)             |
-| `CLOUDFLARE_API_TOKEN`   | Cloudflare token; needs Account:Email Sending:Edit |
-| `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare account the sending domain lives in     |
+| `RESEND_API_KEY`         | Resend sending key for mail.purduehackers.com     |
 | `SENTRY_DSN`             | Server-side Sentry DSN                             |
 | `NEXT_PUBLIC_SENTRY_DSN` | Client-side Sentry DSN                             |
 | `SENTRY_AUTH_TOKEN`      | Source-map upload token (Vercel CI only)           |
